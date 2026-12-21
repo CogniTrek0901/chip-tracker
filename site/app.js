@@ -466,7 +466,6 @@
 
   function openDetail(code) {
     const r = rows.find((x) => x.code === code); if (!r) return;
-    const s = r.st.s, dates = D.dates, pr = r.st.pr || [];
     $("#dTitle").textContent = `${r.code} ${r.name}`;
     $("#dSub").textContent = `${r.market} · ${r.ind} · 股價 ${fmt(r.price)} · 大戶連增 ${r.su400}(400)/${r.su1000}(1000) 週 · 散戶連減 ${r.sdR} 週`;
     const segs = STOCK_SEGS.get(code) || [];
@@ -475,6 +474,16 @@
       (nx ? `　｜　下次法說會：${nx.d.replace(/-/g, "/")} ${nx.t}` : "");
     $("#dChart").innerHTML = "";
     $("#dLegend").innerHTML = '<span class="up">紅＝較前一週增加</span><span class="down">綠＝較前一週減少</span><span class="flat">黑＝持平</span>';
+    $("#dTable").innerHTML = chipTableHtml(code);
+    $("#dLinks").innerHTML = `<a href="https://norway.twsthr.info/StockHolders.aspx?stock=${code}" target="_blank" rel="noopener">神秘金字塔</a><a href="https://www.tdcc.com.tw/portal/zh/smWeb/qryStock" target="_blank" rel="noopener">集保查詢</a><a href="https://tw.stock.yahoo.com/quote/${code}" target="_blank" rel="noopener">Yahoo股市</a><a href="#" data-rev="${code}">月營收圖表</a>`;
+    const dlg = $("#detail");
+    if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
+  }
+
+  // 籌碼明細表（個股視窗、強勢族群的月營收視窗共用）
+  function chipTableHtml(code) {
+    const r = rows.find((x) => x.code === code); if (!r) return "";
+    const s = r.st.s, dates = D.dates, pr = r.st.pr || [];
     const g = (a, k) => (a && a[k] != null ? a[k] : null);
     const COLS = [
       ["集保<br>總張數", (a) => g(a, 7), 0],
@@ -502,10 +511,14 @@
       }).join("");
       lines.push(`<tr><td class="dt">${dates[i]}</td>${cells}</tr>`);
     }
-    $("#dTable").innerHTML = `<div class="chipdt-wrap"><table class="chipdt"><thead><tr><th class="dt">資料日期</th>${COLS.map((c) => `<th>${c[0]}</th>`).join("")}</tr></thead><tbody>${lines.join("")}</tbody></table></div>`;
-    $("#dLinks").innerHTML = `<a href="https://norway.twsthr.info/StockHolders.aspx?stock=${code}" target="_blank" rel="noopener">神秘金字塔</a><a href="https://www.tdcc.com.tw/portal/zh/smWeb/qryStock" target="_blank" rel="noopener">集保查詢</a><a href="https://tw.stock.yahoo.com/quote/${code}" target="_blank" rel="noopener">Yahoo股市</a><a href="#" data-rev="${code}">月營收圖表</a>`;
-    const dlg = $("#detail");
-    if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
+    return `<div class="chipdt-wrap"><table class="chipdt"><thead><tr><th class="dt">資料日期</th>${COLS.map((c) => `<th>${c[0]}</th>`).join("")}</tr></thead><tbody>${lines.join("")}</tbody></table></div>`;
+  }
+  // 籌碼走勢資料：各週 >400 張%、>1000 張%、散戶%、收盤
+  function chipSeries(code) {
+    const r = rows.find((x) => x.code === code); if (!r) return null;
+    const s = r.st.s, pr = r.st.pr || [];
+    const pts = D.dates.map((d, i) => (s[i] ? { d, b400: s[i][F.b400], b1000: s[i][F.b1000], rPct: s[i][F.rPct], p: pr[i] ?? null } : null)).filter(Boolean);
+    return { pts, su400: r.su400, su1000: r.su1000, sdR: r.sdR, retailLabel: D.retailLabel };
   }
 
   // ---------- CSV ----------
@@ -597,7 +610,7 @@
     const last = D.dates[D.dates.length - 1];
     $("#stamp").innerHTML = `資料日期 <b>${last.slice(0, 4)}/${last.slice(4, 6)}/${last.slice(6)}</b> · 共 ${D.dates.length} 週 · ${D.stocks.length} 檔<br>更新於 ${D.updated}${D.demo ? '<span class="demo">示範資料</span>' : ""}`;
     prep(); prepThemes();
-    window.CT = { byCode: new Map(rows.map((r) => [r.code, r])), cfg, pass };
+    window.CT = { byCode: new Map(rows.map((r) => [r.code, r])), cfg, pass, chip: { table: chipTableHtml, series: chipSeries } };
     bind(); loadSettings(); render();
   })();
 })();
